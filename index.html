@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>简易键盘钢琴谱</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      background: radial-gradient(circle at top, #222 0, #000 55%);
+      color: #f5f5f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px 16px 40px;
+      box-sizing: border-box;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+      background: radial-gradient(circle at top left, #1a1a1a 0, #050505 55%);
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+      padding: 24px 24px 28px;
+      box-sizing: border-box;
+      backdrop-filter: blur(14px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    h2 {
+      margin: 0;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+    }
+
+    h2 span.badge {
+      font-size: 10px;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ccc;
+    }
+
+    .subtitle {
+      margin-top: 6px;
+      font-size: 13px;
+      color: #c3c3c3;
+    }
+
+    .score-wrapper {
+      margin-top: 22px;
+      padding: 16px 18px 20px;
+      border-radius: 14px;
+      background: radial-gradient(circle at top, #181818 0, #101010 60%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .staff-lines {
+      position: absolute;
+      inset: 14px 12px auto 12px;
+      height: 80px;
+      opacity: 0.23;
+      pointer-events: none;
+    }
+    .staff-lines::before,
+    .staff-lines::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: linear-gradient(#444 1px, transparent 1px);
+      background-size: 100% 14px;
+      top: 20px;
+    }
+
+    .score-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: relative;
+      z-index: 1;
+      margin-bottom: 6px;
+    }
+
+    .score-title {
+      font-size: 13px;
+      color: #eee;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: #bbb;
+    }
+
+    .score {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .note {
+      width: 32px;
+      height: 40px;
+      border-radius: 10px;
+      background: radial-gradient(circle at 30% 20%, #383838 0, #151515 65%);
+      border: 1px solid rgba(255, 255, 255, 0.17);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 600;
+      color: #f5f5f5;
+      position: relative;
+      box-shadow: 0 7px 16px rgba(0, 0, 0, 0.5);
+      transition: transform 0.09s ease-out, box-shadow 0.09s ease-out,
+                  border-color 0.09s ease-out, background 0.09s ease-out;
+    }
+
+    .note::after {
+      content: attr(data-pitch);
+      position: absolute;
+      bottom: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    .note.current {
+      border-color: #4fd1ff;
+      box-shadow: 0 0 0 1px rgba(79, 209, 255, 0.7), 0 9px 20px rgba(0, 0, 0, 0.8);
+      background: radial-gradient(circle at 30% 18%, #4fd1ff 0, #181818 68%);
+      transform: translateY(-2px);
+    }
+
+    .note.played {
+      border-color: rgba(90, 255, 163, 0.8);
+      background: radial-gradient(circle at 25% 15%, #4caf50 0, #111 70%);
+      opacity: 0.82;
+    }
+
+    .note.wrong {
+      animation: wrong 180ms ease-out;
+      border-color: rgba(255, 100, 100, 0.9);
+      background: radial-gradient(circle at 25% 15%, #ff4d4d 0, #171010 70%);
+    }
+
+    @keyframes wrong {
+      0% { transform: translateX(0); }
+      25% { transform: translateX(-3px); }
+      50% { transform: translateX(3px); }
+      75% { transform: translateX(-1px); }
+      100% { transform: translateX(0); }
+    }
+
+    .mapping-section {
+      margin-top: 22px;
+      padding: 14px 16px 16px;
+      border-radius: 14px;
+      background: rgba(17, 17, 17, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .mapping-title {
+      font-size: 13px;
+      color: #ddd;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mapping-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .map-item {
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #121212;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #eee;
+    }
+
+    .map-key {
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .map-note {
+      color: #9cdcff;
+    }
+
+    .controls {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #bbb;
+    }
+
+    .btn {
+      appearance: none;
+      border: none;
+      outline: none;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #4fd1ff, #4dffb5);
+      color: #001012;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.8);
+      transition: transform 0.08s ease-out, box-shadow 0.08s ease-out,
+                  filter 0.08s ease-out;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.9);
+      filter: brightness(1.04);
+    }
+
+    .btn:active {
+      transform: translateY(1px) scale(0.99);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-light {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #777;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.05);
+    }
+
+    .status-light.ready {
+      background: #4dffb5;
+      box-shadow: 0 0 8px rgba(77, 255, 181, 0.7);
+    }
+
+    .footer {
+      margin-top: 14px;
+      font-size: 11px;
+      color: #888;
+      text-align: right;
+    }
+
+    @media (max-width: 640px) {
+      .score {
+        gap: 6px;
+      }
+      .note {
+        width: 26px;
+        height: 34px;
+        font-size: 14px;
+      }
+      .note::after {
+        bottom: -14px;
+        font-size: 9px;
+      }
+      .container {
+        padding: 18px 14px 20px;
+      }
+      .mapping-grid {
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>
+      简易键盘钢琴谱
+      <span class="badge">Live</span>
+    </h2>
+    <div class="subtitle">
+      任何字母键都代表一个随机音节，按着下面这行“谱子”敲键盘，就像在弹简化版的钢琴。
+    </div>
+
+    <div class="score-wrapper">
+      <div class="staff-lines"></div>
+      <div class="score-title-row">
+        <div class="score-title">Melody · 简单旋律</div>
+        <div class="hint">提示：先按任意字母唤醒声音，再跟着下方字母一颗颗敲</div>
+      </div>
+      <div id="score" class="score"></div>
+    </div>
+
+    <div class="mapping-section">
+      <div class="mapping-title">
+        <span>键盘映射表（字母 → 随机音节）</span>
+        <span style="font-size:11px;color:#888;">按这些字母键会发声，可照上面的字母顺序来“弹曲子”</span>
+      </div>
+      <div id="mapping" class="mapping-grid"></div>
+    </div>
+
+    <div class="controls">
+      <button id="regenerate" class="btn">随机重生成谱子</button>
+      <div class="status">
+        <div id="statusLight" class="status-light"></div>
+        <span id="statusText">按任意字母键初始化音频</span>
+      </div>
+    </div>
+
+    <div class="footer">
+      使用 Chrome / Edge / Safari 效果最佳 · 建议打开一点音量
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // 固定键盘映射：每个字母永远对应同一个标准音
+      // A-c1，S-d1，D-e1，F-f1，G-g1，H-a1，J-b1，
+      // q-c，w-d，e-e，r-f，t-g，y-a，u-b，
+      // Q-C，W-D，E-E，R-F，T-G，Y-A，U-B
+      var KEY_CONFIG = [
+        { key: 'A', name: 'c1', freq: 523.25 },
+        { key: 'S', name: 'd1', freq: 587.33 },
+        { key: 'D', name: 'e1', freq: 659.25 },
+        { key: 'F', name: 'f1', freq: 698.46 },
+        { key: 'G', name: 'g1', freq: 783.99 },
+        { key: 'H', name: 'a1', freq: 880.00 },
+        { key: 'J', name: 'b1', freq: 987.77 },
+
+        { key: 'q', name: 'c',  freq: 261.63 },
+        { key: 'w', name: 'd',  freq: 293.66 },
+        { key: 'e', name: 'e',  freq: 329.63 },
+        { key: 'r', name: 'f',  freq: 349.23 },
+        { key: 't', name: 'g',  freq: 392.00 },
+        { key: 'y', name: 'a',  freq: 440.00 },
+        { key: 'u', name: 'b',  freq: 493.88 },
+
+        { key: 'Q', name: 'C',  freq: 1046.50 },
+        { key: 'W', name: 'D',  freq: 1174.66 },
+        { key: 'E', name: 'E',  freq: 1318.51 },
+        { key: 'R', name: 'F',  freq: 1396.91 },
+        { key: 'T', name: 'G',  freq: 1567.98 },
+        { key: 'Y', name: 'A',  freq: 1760.00 },
+        { key: 'U', name: 'B',  freq: 1975.53 }
+      ];
+
+      // 简单旋律：小星星（可扩展更多曲子）
+      // 使用上面定义的键位，例如 A=c1, G=g1, H=a1 ...
+      var MELODIES = [
+        {
+          title: '小星星',
+          steps: [
+            ['A'], ['A'], ['G'], ['G'], ['H'], ['H'], ['G'],
+            ['F'], ['F'], ['D'], ['D'], ['S'], ['S'], ['A'],
+            ['G'], ['G'], ['F'], ['F'], ['D'], ['D'], ['S'],
+            ['G'], ['G'], ['F'], ['F'], ['D'], ['D'], ['S'],
+            ['A'], ['A'], ['G'], ['G'], ['H'], ['H'], ['G'],
+            ['F'], ['F'], ['D'], ['D'], ['S'], ['S'], ['A'],
+            // 结尾加一个简单和弦：主音 + 三度
+            ['A', 'D']
+          ]
+        }
+      ];
+
+      var audioCtx = null;
+      var masterGain = null;
+
+      var keyToNoteMap = {};      // 从键盘字母到 {name, freq}
+      var currentMelody = MELODIES[0];
+      var currentIndex = 0;       // 当前在第几拍（第几个 step）
+
+      var scoreEl = document.getElementById('score');
+      var mappingEl = document.getElementById('mapping');
+      var statusLightEl = document.getElementById('statusLight');
+      var statusTextEl = document.getElementById('statusText');
+      var regenerateBtn = document.getElementById('regenerate');
+      var scoreTitleEl = document.querySelector('.score-title');
+
+      function setStatus(text) {
+        statusTextEl.textContent = text;
+      }
+
+      function initAudioContext() {
+        if (audioCtx) return;
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) {
+            setStatus('当前浏览器不支持 Web Audio，无法发出声音，但界面仍可互动。');
+            return;
+          }
+          audioCtx = new Ctx();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.2;
+          masterGain.connect(audioCtx.destination);
+          statusLightEl.classList.add('ready');
+          setStatus('音频已就绪，按映射表中的字母来弹“小星星”。');
+        } catch (e) {
+          console.error(e);
+          setStatus('初始化音频失败：浏览器可能不支持 Web Audio。');
+        }
+      }
+
+      function playOneFreq(freq, when) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+
+        var attack = 0.01;
+        var decay = 0.08;
+        var sustain = 0.0;
+        var release = 0.18;
+
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+
+        osc.connect(gain);
+        gain.connect(masterGain);
+
+        var t = when != null ? when : audioCtx.currentTime;
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(1.0, t + attack);
+        gain.gain.linearRampToValueAtTime(0.4, t + attack + decay);
+        gain.gain.linearRampToValueAtTime(sustain, t + attack + decay + release);
+
+        osc.start(t);
+        osc.stop(t + attack + decay + release + 0.02);
+      }
+
+      // 同时播放多个频率（和弦）
+      function playChord(freqs) {
+        if (!audioCtx || audioCtx.state === 'closed') return;
+        var now = audioCtx.currentTime;
+        for (var i = 0; i < freqs.length; i++) {
+          playOneFreq(freqs[i], now);
+        }
+      }
+
+      function randomChoice(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function buildKeyMap() {
+        keyToNoteMap = {};
+        for (var i = 0; i < KEY_CONFIG.length; i++) {
+          var cfg = KEY_CONFIG[i];
+          var k = cfg.key;
+          keyToNoteMap[k] = { name: cfg.name, freq: cfg.freq };
+          var lower = k.toLowerCase();
+          if (!keyToNoteMap[lower]) {
+            keyToNoteMap[lower] = { name: cfg.name, freq: cfg.freq };
+          }
+        }
+      }
+
+      function renderMapping() {
+        mappingEl.innerHTML = '';
+        for (var i = 0; i < KEY_CONFIG.length; i++) {
+          var cfg = KEY_CONFIG[i];
+          var item = document.createElement('div');
+          item.className = 'map-item';
+          item.setAttribute('data-key', cfg.key);
+
+          var keySpan = document.createElement('span');
+          keySpan.className = 'map-key';
+          keySpan.textContent = cfg.key;
+
+          var noteSpan = document.createElement('span');
+          noteSpan.className = 'map-note';
+          noteSpan.textContent = cfg.name;
+
+          item.appendChild(keySpan);
+          item.appendChild(noteSpan);
+          mappingEl.appendChild(item);
+        }
+      }
+
+      function renderScore() {
+        if (scoreTitleEl && currentMelody && currentMelody.title) {
+          scoreTitleEl.textContent = currentMelody.title + ' · 简单旋律';
+        }
+        scoreEl.innerHTML = '';
+
+        var steps = currentMelody.steps;
+        for (var i = 0; i < steps.length; i++) {
+          var keys = steps[i]; // 一个 step 里可能有多个键（和弦）
+          var mainKey = keys[0];
+          var noteInfo = keyToNoteMap[mainKey] || { name: '', freq: 0 };
+
+          var div = document.createElement('div');
+          div.className = 'note';
+          if (i === 0) div.classList.add('current');
+          div.setAttribute('data-index', i);
+          div.setAttribute('data-keys', keys.join(','));
+          div.setAttribute('data-pitch', noteInfo.name);
+
+          // 显示和弦时，把多个键挤在一起显示
+          div.textContent = keys.join('');
+          scoreEl.appendChild(div);
+        }
+      }
+
+      function getNoteByIndex(index) {
+        return scoreEl.querySelector('.note[data-index="' + index + '"]');
+      }
+
+      function updateScoreHighlight(isCorrect, keyPressed) {
+        var notes = scoreEl.querySelectorAll('.note');
+        for (var i = 0; i < notes.length; i++) {
+          notes[i].classList.remove('wrong');
+        }
+
+        var steps = currentMelody.steps;
+        if (currentIndex >= steps.length) {
+          setStatus('这段小曲已经弹完啦，可以点击“重新开始”再来一遍。');
+          return;
+        }
+
+        var currentNoteEl = getNoteByIndex(currentIndex);
+        if (!currentNoteEl) return;
+
+        if (isCorrect) {
+          currentNoteEl.classList.remove('current');
+          currentNoteEl.classList.add('played');
+          currentIndex += 1;
+
+          if (currentIndex < steps.length) {
+            var nextNoteEl = getNoteByIndex(currentIndex);
+            if (nextNoteEl) nextNoteEl.classList.add('current');
+
+            var nextKeys = steps[currentIndex];
+            var nextText = nextKeys.join(' / ');
+            setStatus('很好，继续按：' + nextText);
+          } else {
+            setStatus('太棒了，“' + currentMelody.title + '”已经完整弹完！再来一遍？');
+          }
+        } else {
+          var expectKeys = steps[currentIndex];
+          var expectText = expectKeys.join(' / ');
+          currentNoteEl.classList.add('wrong');
+          setStatus('当前应该按：' + expectText + '（你刚才按了 ' + keyPressed + '）');
+          setTimeout(function () {
+            currentNoteEl.classList.remove('wrong');
+          }, 200);
+        }
+      }
+
+      function handleKeyInput(rawKey) {
+        var key = String(rawKey || '');
+        if (!key) return;
+
+        if (!audioCtx) {
+          initAudioContext();
+        } else if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        var note = keyToNoteMap[key];
+        if (!note) return;
+
+        // 播放当前按下的键，以及在需要时播放和弦里的其它音
+        var steps = currentMelody.steps;
+        var freqs = [note.freq];
+
+        if (currentIndex < steps.length) {
+          var expectKeys = steps[currentIndex];
+          // 把和弦里的所有音都加进去
+          for (var i = 0; i < expectKeys.length; i++) {
+            var k = expectKeys[i];
+            var info = keyToNoteMap[k];
+            if (info && freqs.indexOf(info.freq) === -1) {
+              freqs.push(info.freq);
+            }
+          }
+
+          var upper = key.toUpperCase();
+          var lower = key.toLowerCase();
+          var isCorrect = false;
+          for (var j = 0; j < expectKeys.length; j++) {
+            if (expectKeys[j] === key || expectKeys[j] === upper || expectKeys[j] === lower) {
+              isCorrect = true;
+              break;
+            }
+          }
+
+          playChord(freqs);
+          updateScoreHighlight(isCorrect, key);
+        } else {
+          // 曲子结束后，仍然允许自由弹单音
+          playChord(freqs);
+        }
+      }
+
+      function resetAll() {
+        buildKeyMap();
+        currentMelody = MELODIES[0]; // 目前只有“小星星”
+        currentIndex = 0;
+        renderMapping();
+        renderScore();
+        setStatus('按下面映射表中的字母键，跟着高亮的谱子一起弹“小星星”。');
+      }
+
+      window.addEventListener('keydown', function (e) {
+        handleKeyInput(e.key || (e.keyCode && String.fromCharCode(e.keyCode)));
+      });
+
+      mappingEl.addEventListener('click', function (e) {
+        var target = e.target;
+        while (target && target !== mappingEl && (!target.classList || !target.classList.contains('map-item'))) {
+          target = target.parentNode;
+        }
+        if (!target || !target.getAttribute) return;
+        var k = target.getAttribute('data-key');
+        if (!k) return;
+        handleKeyInput(k);
+      });
+
+      scoreEl.addEventListener('click', function (e) {
+        var target = e.target;
+        while (target && target !== scoreEl && (!target.classList || !target.classList.contains('note'))) {
+          target = target.parentNode;
+        }
+        if (!target || !target.getAttribute) return;
+        var keysAttr = target.getAttribute('data-keys');
+        if (!keysAttr) return;
+        var keys = keysAttr.split(',');
+        if (keys.length > 0) {
+          handleKeyInput(keys[0]);
+        }
+      });
+
+      regenerateBtn.addEventListener('click', function () {
+        resetAll();
+      });
+
+      resetAll();
+    })();
+  </script>
+</body>
+</html>
+
